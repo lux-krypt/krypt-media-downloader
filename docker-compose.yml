@@ -1,0 +1,45 @@
+# KRYPT MEDIA DOWNLOADER — Docker backend (single service).
+#
+# Run:  docker compose up --build -d
+# Check: curl http://127.0.0.1:8000/api/health/ready
+#
+# Configuration comes from .env (see .env.example) — the file is
+# optional; without it the documented defaults apply.
+# The /tmp tmpfs is sized for two concurrent downloads at the
+# default 400 MB cap (2 x 400 MB + working room). Lower
+# KRYPT_MAX_DOWNLOAD_MB if you shrink it.
+services:
+  backend:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Fail fast when the key is missing: compose refuses to
+      # start the container instead of letting the app exit on
+      # its own (the app also refuses to start without a key).
+      KRYPT_API_KEY: ${KRYPT_API_KEY:?KRYPT_API_KEY is required}
+      KRYPT_ENV: ${KRYPT_ENV:-production}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      KRYPT_MAX_DOWNLOAD_MB: ${KRYPT_MAX_DOWNLOAD_MB:-400}
+      KRYPT_EXTRACT_TIMEOUT_S: ${KRYPT_EXTRACT_TIMEOUT_S:-30}
+      KRYPT_DOWNLOAD_TIMEOUT_S: ${KRYPT_DOWNLOAD_TIMEOUT_S:-600}
+      KRYPT_MAX_CONCURRENT_DOWNLOADS: ${KRYPT_MAX_CONCURRENT_DOWNLOADS:-2}
+      KRYPT_MAX_CONCURRENT_EXTRACTS: ${KRYPT_MAX_CONCURRENT_EXTRACTS:-4}
+      KRYPT_RATE_LIMIT_EXTRACT_PER_MIN: ${KRYPT_RATE_LIMIT_EXTRACT_PER_MIN:-20}
+      KRYPT_RATE_LIMIT_DOWNLOAD_PER_MIN: ${KRYPT_RATE_LIMIT_DOWNLOAD_PER_MIN:-5}
+      KRYPT_RATE_LIMIT_JOB_STATUS_PER_MIN: ${KRYPT_RATE_LIMIT_JOB_STATUS_PER_MIN:-180}
+      KRYPT_TEMP_TTL_SECONDS: ${KRYPT_TEMP_TTL_SECONDS:-900}
+      KRYPT_JOB_TTL_SECONDS: ${KRYPT_JOB_TTL_SECONDS:-1800}
+      KRYPT_MIN_FREE_MB: ${KRYPT_MIN_FREE_MB:-1024}
+    tmpfs:
+      - /tmp:size=1g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health/ready"]
+      interval: 30s
+      timeout: 5s
+      start-period: 10s
+      retries: 3
+    restart: unless-stopped
