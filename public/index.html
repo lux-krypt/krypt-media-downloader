@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KRYPT MEDIA DOWNLOADER — Download Anything. Simply.</title>
+<meta name="description" content="Download images and videos from YouTube, TikTok, Instagram, Facebook, X, Pinterest, Reddit, Snapchat, Vimeo and Dailymotion. Paste a link, preview it, download it.">
+<meta name="theme-color" content="#050505">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="wordmark" href="/" aria-label="KRYPT MEDIA DOWNLOADER"><span class="wm-solid">KRYPT</span> <span class="wm-outline">MEDIA</span> <span class="wm-solid">DOWNLOADER</span></a>
+  </div>
+</header>
+
+<main class="page">
+  <section class="hero fade-up">
+    <h1>Download Anything.<br><span class="h1-outline">Simply.</span></h1>
+    <p class="lede">Paste a link and download its images and videos — preview first, choose your quality.</p>
+
+    <form id="dl-form" novalidate>
+      <label class="sr-only" for="media-url">Media link</label>
+      <div class="url-wrap" id="url-wrap">
+        <input id="media-url" name="url" type="url" inputmode="url" autocomplete="off" placeholder="Paste a media link here…" required>
+        <span class="platform-chip" id="platform-chip" hidden></span>
+        <button type="button" class="paste-btn" id="paste-btn">Paste</button>
+      </div>
+      <p class="error-text" id="form-error" role="alert"></p>
+      <button class="btn btn-primary" id="download-btn" type="submit"><span class="spinner" aria-hidden="true"></span><span class="btn-label">Download</span></button>
+    </form>
+
+    <p class="platform-row" id="platform-row" aria-label="Supported platforms"></p>
+  </section>
+
+  <section class="result-area" id="result-area" aria-live="polite" hidden>
+    <div class="result-loading" id="result-loading" hidden>
+      <div class="sk-thumb" aria-hidden="true"></div>
+      <p><span class="dot-pulse" aria-hidden="true"></span> Reading your link…</p>
+    </div>
+
+    <article class="result-card" id="result-card" hidden>
+      <div class="result-media" id="result-media"></div>
+      <div class="result-body">
+        <p class="result-platform" id="result-platform"></p>
+        <h2 class="result-title" id="result-title"></h2>
+        <p class="result-meta" id="result-meta"></p>
+        <div class="format-list" id="format-list" role="group" aria-label="Quality options"></div>
+        <p class="status" id="status" role="status"></p>
+        <button class="btn btn-primary" id="get-btn" type="button">Download</button>
+      </div>
+    </article>
+
+    <div class="result-error" id="result-error" hidden>
+      <p id="error-message"></p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <p class="foot-brand"><span class="wm-solid">KRYPT</span> <span class="wm-outline">MEDIA</span> DOWNLOADER</p>
+  <p class="foot-copy">© 2026 KRYPT MEDIA DOWNLOADER</p>
+  <p class="foot-links"><a href="/privacy">Privacy</a><span aria-hidden="true">·</span><a href="/terms">Terms</a></p>
+</footer>
+
+<script src="assets/js/config.js" defer></script>
+<script src="assets/js/app.js" defer></script>
+</body>
+</html>
