@@ -31,7 +31,7 @@
         <button type="button" class="paste-btn" id="paste-btn">Paste</button>
       </div>
       <p class="error-text" id="form-error" role="alert"></p>
-      <button class="btn btn-primary" id="download-btn" type="submit"><span class="spinner" aria-hidden="true"></span><span class="btn-label">Download</span></button>
+      <button class="btn btn-primary" id="download-btn" type="submit"><span class="spinner" aria-hidden="true"></span><span class="btn-label">Get media</span></button>
     </form>
 
     <p class="platform-row" id="platform-row" aria-label="Supported platforms"></p>
@@ -50,13 +50,17 @@
         <h2 class="result-title" id="result-title"></h2>
         <p class="result-meta" id="result-meta"></p>
         <div class="format-list" id="format-list" role="group" aria-label="Quality options"></div>
+        <p class="selection-summary" id="selection-summary" hidden></p>
+        <div class="progress" id="progress" hidden><div class="progress-fill" id="progress-fill"></div></div>
         <p class="status" id="status" role="status"></p>
+        <div class="done-summary" id="done-summary" hidden></div>
         <button class="btn btn-primary" id="get-btn" type="button">Download</button>
       </div>
     </article>
 
     <div class="result-error" id="result-error" hidden>
       <p id="error-message"></p>
+      <button class="btn btn-ghost" id="retry-btn" type="button">Try again</button>
     </div>
   </section>
 </main>
