@@ -60,13 +60,19 @@
   var titleEl = document.getElementById('result-title');
   var metaEl = document.getElementById('result-meta');
   var formatList = document.getElementById('format-list');
+  var selectionSummary = document.getElementById('selection-summary');
+  var progressEl = document.getElementById('progress');
+  var progressFill = document.getElementById('progress-fill');
   var statusEl = document.getElementById('status');
+  var doneSummary = document.getElementById('done-summary');
   var getBtn = document.getElementById('get-btn');
+  var retryBtn = document.getElementById('retry-btn');
   var platformRow = document.getElementById('platform-row');
 
   var current = null;      // last /api/extract response
   var selectedItem = 0;    // index into current.items
   var selectedFormat = null;
+  var lastAction = 'extract'; // 'extract' or 'download' — drives Retry
 
   // Client-side detection is only for the little chip next to the
   // input; the server is authoritative.
@@ -110,6 +116,137 @@
     return m + ':' + (sec < 10 ? '0' : '') + sec;
   }
 
+  // ——— Format display ———
+  // Every format the API returns carries id, label, ext, type,
+  // width, height, filesize and filesizeLabel. The label is the
+  // resolution ("1080p", "Best quality", "Audio only (MP3)").
+  // File size is shown only from filesizeLabel; when the API
+  // gives none, we say so — sizes are never invented or estimated.
+  function typeLabel(t) {
+    if (t === 'audio') return 'Audio';
+    if (t === 'image') return 'Image';
+    return 'Video';
+  }
+  function formatParts(f) {
+    var ext = (f.ext || '').toUpperCase();
+    var sub = ext ? ext + ' · ' + typeLabel(f.type) : typeLabel(f.type);
+    return {
+      label: f.label || (f.height ? f.height + 'p' : 'Best quality'),
+      sub: sub,
+      size: f.filesizeLabel || 'Size unavailable'
+    };
+  }
+  function downloadLabel(f) {
+    if (f.type === 'audio') return 'Download audio';
+    if (f.type === 'image') return 'Download image';
+    if (f.height) return 'Download ' + f.height + 'p';
+    return 'Download ' + String(f.label || 'best quality').toLowerCase();
+  }
+  // Refresh the selection summary and the Download button label
+  // from the currently selected format.
+  function updateSelection() {
+    var f = selectedFormat;
+    if (!f) { selectionSummary.hidden = true; return; }
+    var parts = formatParts(f);
+    selectionSummary.textContent = '';
+    var strong = document.createElement('strong');
+    strong.textContent = parts.label;
+    selectionSummary.appendChild(document.createTextNode('Selected: '));
+    selectionSummary.appendChild(strong);
+    selectionSummary.appendChild(document.createTextNode(
+      ' · ' + parts.sub + ' · ' + parts.size));
+    selectionSummary.hidden = false;
+    getBtn.textContent = downloadLabel(f);
+  }
+  function selectFormat(f, btn) {
+    selectedFormat = f;
+    formatList.querySelectorAll('.format-btn').forEach(function (x) {
+      x.classList.remove('selected');
+      x.setAttribute('aria-pressed', 'false');
+    });
+    btn.classList.add('selected');
+    btn.setAttribute('aria-pressed', 'true');
+    updateSelection();
+  }
+
+  // ——— Download progress (honest: only real numbers) ———
+  // The job reports a real progress percentage while working.
+  // When it is a number above zero we show a determinate bar;
+  // otherwise an indeterminate shimmer — never a fake percentage.
+  function showProgress(pct) {
+    progressEl.hidden = false;
+    if (typeof pct === 'number' && pct > 0) {
+      progressEl.classList.remove('indeterminate');
+      progressFill.style.width = Math.min(100, Math.max(0, pct)) + '%';
+    } else {
+      progressEl.classList.add('indeterminate');
+      progressFill.style.width = '';
+    }
+  }
+  function hideProgress() {
+    progressEl.hidden = true;
+    progressEl.classList.remove('indeterminate');
+    progressFill.style.width = '';
+  }
+
+  // ——— Delivered-quality summary ———
+  // Shown when a download completes, from the job's
+  // downloadedFormat (the format actually delivered, which can
+  // differ from the requested one). The qualityNote is shown
+  // alongside it when the provider substituted a quality.
+  //
+  // Two display rules, both honest:
+  //  - When the delivered id matches the requested id, the
+  //    delivered quality IS the requested one, so the selected
+  //    format's human label is shown. (The API's native record
+  //    carries the raw yt-dlp format id as its label, e.g.
+  //    "1236668944517301v", which is meaningless to display.)
+  //  - The size is the ACTUAL delivered byte count
+  //    (downloadedFormat.filesize) formatted for display, when
+  //    the API reports one; otherwise the extract's size label,
+  //    otherwise "Size unavailable". Sizes are never invented.
+  function humanSize(n) {
+    if (!n || n <= 0) return null;
+    var units = ['B', 'KB', 'MB', 'GB'];
+    var i = 0, v = n;
+    while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+    return (i === 0 ? v.toFixed(0) : v.toFixed(1)) + ' ' + units[i];
+  }
+  function showDone(j) {
+    var delivered = j.downloadedFormat;
+    var requestedId = j.requestedFormatId
+      || (selectedFormat && selectedFormat.id);
+    var f = null;
+    if (delivered && delivered.id && requestedId
+        && delivered.id === requestedId) {
+      f = selectedFormat; // exact match — use the human label
+    } else if (delivered) {
+      f = delivered; // substitution — show what actually arrived
+    } else {
+      f = selectedFormat;
+    }
+    if (!f) { doneSummary.hidden = true; return; }
+    var dp = formatParts(f);
+    var size = dp.size;
+    if (delivered && typeof delivered.filesize === 'number'
+        && delivered.filesize > 0) {
+      size = humanSize(delivered.filesize) || dp.size;
+    }
+    doneSummary.textContent = '';
+    var strong = document.createElement('strong');
+    strong.textContent = 'Downloaded: ' + dp.label;
+    doneSummary.appendChild(strong);
+    doneSummary.appendChild(document.createTextNode(
+      ' · ' + dp.sub + ' · ' + size));
+    if (j.qualityNote) {
+      var note = document.createElement('span');
+      note.className = 'done-note';
+      note.textContent = j.qualityNote;
+      doneSummary.appendChild(note);
+    }
+    doneSummary.hidden = false;
+  }
+
   // ——— Compact platform row (one muted line, status from the server) ———
   fetch(apiUrl('/api/platforms')).then(function (r) { return r.json(); }).then(function (d) {
     var list = (d.platforms || []).filter(function (p) { return p.status !== 'unavailable'; });
@@ -150,15 +287,17 @@
   });
 
   // ——— Extract ———
-  form.addEventListener('submit', async function (e) {
-    e.preventDefault();
+  async function doExtract() {
     var url = input.value.trim();
     if (!url) { showError('Paste a media link first.'); input.focus(); return; }
     if (mixedContentBlocked()) { showError(mixedContentMessage()); return; }
+    lastAction = 'extract';
     showError('');
     resultArea.hidden = false;
     show(loadingEl);
     setStatus('');
+    doneSummary.hidden = true;
+    hideProgress();
     dlBtn.disabled = true;
     dlBtn.classList.add('loading');
     dlBtn.querySelector('.btn-label').textContent = 'Reading…';
@@ -186,7 +325,24 @@
     } finally {
       dlBtn.disabled = false;
       dlBtn.classList.remove('loading');
-      dlBtn.querySelector('.btn-label').textContent = 'Download';
+      dlBtn.querySelector('.btn-label').textContent = 'Get media';
+    }
+  }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    doExtract();
+  });
+
+  // ——— Retry ———
+  // Re-runs the step that failed: the download when a job failed,
+  // otherwise a fresh extract. The error box stays hidden while
+  // the retry runs.
+  retryBtn.addEventListener('click', function () {
+    errorEl.hidden = true;
+    if (lastAction === 'download' && current) {
+      getBtn.click();
+    } else {
+      doExtract();
     }
   });
 
@@ -237,23 +393,43 @@
       cardEl.insertBefore(tabs, mediaBox.nextSibling);
     }
 
-    // Quality / format options.
+    // Quality / format options — one full-width row each, with a
+    // radio, the resolution, the container + type, and the file
+    // size (or "Size unavailable" when the API gives none).
     formatList.innerHTML = '';
     selectedFormat = null;
     item.formats.forEach(function (f, i) {
+      var parts = formatParts(f);
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'format-btn' + (i === 0 ? ' selected' : '');
-      b.innerHTML = f.label + (f.filesizeLabel ? ' <small>' + f.filesizeLabel + '</small>' : '');
-      b.addEventListener('click', function () {
-        selectedFormat = f;
-        formatList.querySelectorAll('.format-btn').forEach(function (x) { x.classList.remove('selected'); });
-        b.classList.add('selected');
-      });
+      b.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
+      var radio = document.createElement('span');
+      radio.className = 'fmt-radio';
+      radio.setAttribute('aria-hidden', 'true');
+      var main = document.createElement('span');
+      main.className = 'fmt-main';
+      var lab = document.createElement('span');
+      lab.className = 'fmt-label';
+      lab.textContent = parts.label;
+      var sub = document.createElement('span');
+      sub.className = 'fmt-sub';
+      sub.textContent = parts.sub;
+      main.appendChild(lab);
+      main.appendChild(sub);
+      var sz = document.createElement('span');
+      sz.className = 'fmt-size';
+      sz.textContent = parts.size;
+      b.appendChild(radio);
+      b.appendChild(main);
+      b.appendChild(sz);
+      b.addEventListener('click', function () { selectFormat(f, b); });
       if (i === 0) selectedFormat = f;
       formatList.appendChild(b);
     });
-    getBtn.textContent = item.mediaType === 'image' ? 'Download Image' : 'Download';
+    doneSummary.hidden = true;
+    hideProgress();
+    updateSelection();
   }
 
   // ——— Download ———
@@ -281,6 +457,7 @@
       formatId: f.id,
       title: jobTitle(),
     });
+    hideProgress();
     setStatus('Download started.', true);
     window.location.href = apiUrl('/api/download?' + qs.toString());
   }
@@ -290,7 +467,10 @@
     var item = current.items[selectedItem];
     var f = selectedFormat || item.formats[0];
     if (!f) return;
+    lastAction = 'download';
     getBtn.disabled = true;
+    doneSummary.hidden = true;
+    showProgress(0);
     setStatus('Preparing your download…', true);
     var jobId;
     try {
@@ -306,16 +486,22 @@
       if (res.status === 404) { legacyDownload(); return; }
       var d = await res.json().catch(function () { return null; });
       if (res.status === 429) {
+        hideProgress();
         setStatus('The server is busy right now — please wait a moment and try again.');
+        getBtn.disabled = false;
         return;
       }
       if (!res.ok || !d || !d.jobId) {
+        hideProgress();
         fail((d && d.error && d.error.message) || 'Couldn’t start the download. Please try again.');
+        getBtn.disabled = false;
         return;
       }
       jobId = d.jobId;
     } catch (err) {
+      hideProgress();
       fail('Couldn’t reach the server. Check your connection and try again.');
+      getBtn.disabled = false;
       return;
     }
     var polls = 0;
@@ -324,6 +510,7 @@
       polls++;
       if (polls > 600) { // 10 minutes of polling
         stopPolling();
+        hideProgress();
         setStatus('This is taking longer than expected — the download may still finish. Try again in a moment.');
         getBtn.disabled = false;
         return;
@@ -333,6 +520,7 @@
         var j = await r.json().catch(function () { return null; });
         if (!r.ok || !j) {
           stopPolling();
+          hideProgress();
           fail('Lost track of the download. Please try again.');
           getBtn.disabled = false;
           return;
@@ -340,18 +528,22 @@
         if (j.status === 'working') {
           var stage = j.stage === 'extracting' ? 'Reading the media…' : 'Downloading…';
           var pct = (typeof j.progress === 'number' && j.progress > 0)
-            ? ' ' + j.progress + '%' : '';
-          setStatus(stage + pct, true);
+            ? j.progress : 0;
+          showProgress(pct);
+          setStatus(stage + (pct > 0 ? ' ' + pct + '%' : ''), true);
         } else if (j.status === 'done' && j.downloadUrl) {
           stopPolling();
-          // The API reports qualityNote when the downloaded
-          // quality differs from the requested one — show the
-          // actual quality delivered instead of a generic line.
-          setStatus(j.qualityNote || 'Download ready.', true);
+          hideProgress();
+          // Show what was actually delivered (resolution,
+          // container, size) and any substitution note, then
+          // start the file download.
+          showDone(j);
+          setStatus('Your download has started.', true);
           window.location.href = apiUrl(j.downloadUrl);
           getBtn.disabled = false;
         } else if (j.status === 'error') {
           stopPolling();
+          hideProgress();
           fail(j.error || 'The download failed. Please try again.');
           getBtn.disabled = false;
         }
